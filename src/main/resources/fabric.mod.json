@@ -1,24 +1,10 @@
 {
   "schemaVersion": 1,
   "id": "sugarclient",
-  "version": "${version}",
+  "version": "0.3.0",
   "name": "Sugar Client",
-  "description": "Clan-Menü für SUGAR",
-  "authors": [
-    "SUGAR"
-  ],
-  "license": "All Rights Reserved",
-  "icon": "assets/sugarclient/icon.png",
+  "description": "Die Mod des Clans Sugar",
   "environment": "client",
-  "entrypoints": {
-    "client": [
-      "de.sugar.client.SugarClient"
-    ]
-  },
-  "depends": {
-    "fabricloader": ">=0.18.1",
-    "minecraft": "1.21.11",
-    "java": ">=21",
-    "fabric-api": "*"
-  }
+  "entrypoints": { "client": ["de.sugar.client.SugarClient"] },
+  "depends": { "fabricloader": ">=0.18.0", "minecraft": "1.21.11", "java": ">=21", "fabric-api": "*" }
 }

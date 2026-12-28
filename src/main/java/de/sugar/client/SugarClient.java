@@ -1,42 +1,74 @@
 package de.sugar.client;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.util.InputUtil;
-import net.minecraft.util.Identifier;
+import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
+import net.fabricmc.fabric.api.resource.ResourcePackActivationType;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class SugarClient implements ClientModInitializer {
-    public static final Logger LOG = LoggerFactory.getLogger("sugarclient");
+    public static final String ID = "sugarclient";
+    public static final Logger LOG = LoggerFactory.getLogger(ID);
     public static Config config;
-    private static int ticks;
 
     @Override
     public void onInitializeClient() {
         config = Config.load();
 
-        KeyBinding.Category category = KeyBinding.Category.create(Identifier.of("sugarclient", "main"));
-        KeyBinding menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.sugarclient.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
-
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            while (menuKey.wasPressed()) {
-                if (client.currentScreen == null) client.setScreen(new SugarScreen());
+        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"));
+        KeyMapping open = KeyBindingHelper.registerKeyBinding(new KeyMapping(
+                "key.sugarclient.menu", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
+        boolean[] intro = {false};
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, mc) ->
+                intro[0] = !config.introSeen && !mc.hasSingleplayerServer());
+        ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            // Warten, bis Ladebildschirm weg ist
+            if (intro[0] && mc.player != null && mc.screen == null) {
+                intro[0] = false;
+                config.introSeen = true;
+                config.save();
+                mc.setScreen(new IntroScreen());
             }
-            if (client.player != null && ++ticks % 40 == 0) Members.scan();
+            while (open.consumeClick()) {
+                if (mc.screen == null) mc.setScreen(new SugarScreen());
+            }
         });
 
         ClientReceiveMessageEvents.ALLOW_GAME.register((message, overlay) ->
-                overlay || ClanChat.accept(message.getString()));
+                overlay || Chats.allow(message.getString()));
         ClientReceiveMessageEvents.ALLOW_CHAT.register((message, signed, sender, params, time) ->
-                ClanChat.accept(message.getString()));
+                Chats.allow(message.getString()));
+        ClientSendMessageEvents.COMMAND.register(Chats::sent);
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
+            if (screen instanceof SugarScreen || screen instanceof IntroScreen) return;
+            int[] ticks = {0};
+            ScreenEvents.afterTick(screen).register(s -> {
+                if (++ticks[0] % 10 == 0) Scanner.scan(s);
+            });
+        });
+        ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
+            if (!overlay) Chats.receive(message.getString());
+        });
+        ClientReceiveMessageEvents.CHAT.register((message, signed, sender, params, time) ->
+                Chats.receive(message.getString()));
 
-        HudElementRegistry.addLast(Identifier.of("sugarclient", "hud"), (ctx, tick) -> Hud.render(ctx));
+        FabricLoader.getInstance().getModContainer(ID).ifPresent(mod ->
+                ResourceManagerHelper.registerBuiltinResourcePack(
+                        Identifier.fromNamespaceAndPath(ID, "antileak"), mod,
+                        Component.literal("Sugar Anti-Leak"), ResourcePackActivationType.NORMAL));
+
+        Hud.register();
     }
 }

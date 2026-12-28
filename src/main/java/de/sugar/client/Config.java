@@ -10,66 +10,63 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
-/** Einstellungen und Daten in config/sugarmenu.json. */
+/** Einstellungen und gespeicherte Daten in config/sugarclient.json. */
 public class Config {
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("sugarmenu.json");
+    public boolean totemCounter = true, armorWarning = true, crosshair = false;
+    public boolean adBlocker = false, pricePings = false, todoHud = true;
+    public int totemColor = 0, swordColor = 0;
+    public float totemScale = 1.0f;
+    public boolean lowFire = false;
+    public boolean introSeen = false;
 
-    public boolean totemCounter = true;
-    public boolean armorWarning = true;
-    public boolean coords = false;
-    public boolean fpsPing = false;
-    public boolean todoHud = false;
-    public boolean adBlocker = false;
-
-    /** Tag, an dem Mitglieder in der Tab-Liste erkannt werden. */
-    public String clanTag = "SUGAR";
-    /** Befehl fuer den Clan-Chat, ohne Schraegstrich. */
-    public String clanCommand = "cc";
-    /** Gruppe 1 = Name, Gruppe 2 = Text. */
+    // Gruppe 1 = Name, Gruppe 2 = Text
     public String clanRegex = "^\\[?(?:Clan|CLAN)\\]?\\s*\\|?\\s*(.+?)\\s*(?::|\u00bb|>>)\\s*(.*)$";
+    public String clanCommand = "cc";
 
-    /** Von Hand eingetragene Mitglieder. */
-    public Set<String> members = new LinkedHashSet<>();
-    /** Automatisch am Tag erkannte Mitglieder. */
-    public Set<String> found = new LinkedHashSet<>();
-    /** Entfernte Namen, die nicht erneut erkannt werden sollen. */
-    public Set<String> hidden = new LinkedHashSet<>();
-
-    public List<String> adWords = new ArrayList<>(List.of("discord.gg/", "discord.com/invite"));
+    public LinkedHashMap<String, List<String>> chats = new LinkedHashMap<>();
+    public List<String> clanChat = new ArrayList<>();
+    public Set<String> favorites = new LinkedHashSet<>();
+    public List<String> adWords = new ArrayList<>(List.of("discord.gg/"));
+    public List<String> pingWords = new ArrayList<>();
     public List<String> todos = new ArrayList<>();
+    public List<String> marketPrices = new ArrayList<>();
+    public List<String> spawnerPrices = new ArrayList<>();
     public List<Waypoint> waypoints = new ArrayList<>();
-    public Map<String, int[]> hud = new LinkedHashMap<>();
+    public Waypoint target;
+    /** Clan-Tag -> Zeilen "Rolle: Name" */
+    public LinkedHashMap<String, List<String>> clans = new LinkedHashMap<>();
 
     public static class Waypoint {
-        public String name;
-        public String world;
-        public int x;
-        public int y;
-        public int z;
+        public String name, dimension;
+        public int x, z;
+        public boolean rtp;
+    }
+
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+
+    private static Path file() {
+        return FabricLoader.getInstance().getConfigDir().resolve("sugarclient.json");
     }
 
     public static Config load() {
-        if (Files.exists(FILE)) {
-            try {
-                Config c = GSON.fromJson(Files.readString(FILE), Config.class);
+        try {
+            if (Files.exists(file())) {
+                Config c = GSON.fromJson(Files.readString(file()), Config.class);
                 if (c != null) return c;
-            } catch (Exception e) {
-                SugarClient.LOG.error("sugarmenu.json ist nicht lesbar, Standardwerte werden benutzt", e);
             }
+        } catch (Exception e) {
+            SugarClient.LOG.warn("Konfiguration nicht lesbar", e);
         }
         return new Config();
     }
 
     public void save() {
         try {
-            Files.createDirectories(FILE.getParent());
-            Files.writeString(FILE, GSON.toJson(this));
+            Files.writeString(file(), GSON.toJson(this));
         } catch (Exception e) {
-            SugarClient.LOG.error("sugarmenu.json konnte nicht gespeichert werden", e);
+            SugarClient.LOG.warn("Konfiguration nicht speicherbar", e);
         }
     }
 }
