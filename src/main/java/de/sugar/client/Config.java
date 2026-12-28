@@ -8,47 +8,68 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
-/** Einstellungen und Chatverlauf, gespeichert in config/sugarclient.json. */
+/** Einstellungen und Daten in config/sugarmenu.json. */
 public class Config {
-    public boolean totemCounter = true, armorWarning = true, crosshair = false;
-    public int totemColor = 0, swordColor = 0;
-    public float totemScale = 1.0f;
-    public boolean lowFire = false;
-
-    // Gruppe 1 = Absender, Gruppe 2 = Empfaenger, Gruppe 3 = Text
-    public String privateRegex = "^\\[Nachricht\\]\\s*(\\S+)\\s*->\\s*(\\S+?):\\s*(.*)$";
-    // Gruppe 1 = Name, Gruppe 2 = Text. Noch geraten, bis ein echtes Beispiel vorliegt.
-    public String clanRegex = "^\\[?(?:Clan|CLAN)\\]?\\s*\\|?\\s*(.+?)\\s*(?::|\u00bb|>>)\\s*(.*)$";
-    public String clanCommand = "cc";
-
-    public LinkedHashMap<String, List<String>> chats = new LinkedHashMap<>();
-    public List<String> clanChat = new ArrayList<>();
-
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("sugarmenu.json");
 
-    private static Path file() {
-        return FabricLoader.getInstance().getConfigDir().resolve("sugarclient.json");
+    public boolean totemCounter = true;
+    public boolean armorWarning = true;
+    public boolean coords = false;
+    public boolean fpsPing = false;
+    public boolean todoHud = false;
+    public boolean adBlocker = false;
+
+    /** Tag, an dem Mitglieder in der Tab-Liste erkannt werden. */
+    public String clanTag = "SUGAR";
+    /** Befehl fuer den Clan-Chat, ohne Schraegstrich. */
+    public String clanCommand = "cc";
+    /** Gruppe 1 = Name, Gruppe 2 = Text. */
+    public String clanRegex = "^\\[?(?:Clan|CLAN)\\]?\\s*\\|?\\s*(.+?)\\s*(?::|\u00bb|>>)\\s*(.*)$";
+
+    /** Von Hand eingetragene Mitglieder. */
+    public Set<String> members = new LinkedHashSet<>();
+    /** Automatisch am Tag erkannte Mitglieder. */
+    public Set<String> found = new LinkedHashSet<>();
+    /** Entfernte Namen, die nicht erneut erkannt werden sollen. */
+    public Set<String> hidden = new LinkedHashSet<>();
+
+    public List<String> adWords = new ArrayList<>(List.of("discord.gg/", "discord.com/invite"));
+    public List<String> todos = new ArrayList<>();
+    public List<Waypoint> waypoints = new ArrayList<>();
+    public Map<String, int[]> hud = new LinkedHashMap<>();
+
+    public static class Waypoint {
+        public String name;
+        public String world;
+        public int x;
+        public int y;
+        public int z;
     }
 
     public static Config load() {
-        try {
-            if (Files.exists(file())) {
-                Config c = GSON.fromJson(Files.readString(file()), Config.class);
+        if (Files.exists(FILE)) {
+            try {
+                Config c = GSON.fromJson(Files.readString(FILE), Config.class);
                 if (c != null) return c;
+            } catch (Exception e) {
+                SugarClient.LOG.error("sugarmenu.json ist nicht lesbar, Standardwerte werden benutzt", e);
             }
-        } catch (Exception e) {
-            SugarClient.LOG.warn("Konfiguration nicht lesbar", e);
         }
         return new Config();
     }
 
     public void save() {
         try {
-            Files.writeString(file(), GSON.toJson(this));
+            Files.createDirectories(FILE.getParent());
+            Files.writeString(FILE, GSON.toJson(this));
         } catch (Exception e) {
-            SugarClient.LOG.warn("Konfiguration nicht speicherbar", e);
+            SugarClient.LOG.error("sugarmenu.json konnte nicht gespeichert werden", e);
         }
     }
 }
