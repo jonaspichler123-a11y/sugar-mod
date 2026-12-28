@@ -12,7 +12,7 @@ import java.util.List;
 
 /** Einstellungen und Chatverlauf, gespeichert in config/sugarclient.json. */
 public class Config {
-    public boolean totemCounter = true, armorWarning = true, coords = true, fps = true, crosshair = false;
+    public boolean totemCounter = true, armorWarning = true, crosshair = false;
     public int totemColor = 0, swordColor = 0;
     public float totemScale = 1.0f;
     public boolean lowFire = false;
